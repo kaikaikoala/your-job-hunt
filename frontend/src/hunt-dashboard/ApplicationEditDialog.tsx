@@ -12,6 +12,7 @@ import {
 } from '@mui/material';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { updateApplication, type Application, type PatchApplicationInput } from '../api/applications';
+import { applicationKeys } from '../api/queryKeys';
 import NetworkContactAutocomplete, { type NetworkAutocompleteHandle } from './NetworkContactAutocomplete';
 import { type NetworkContact } from '../api/network';
 import axios from 'axios';
@@ -50,7 +51,7 @@ export default function ApplicationEditDialog({ open, app, referrer, onClose }: 
     mutationFn: (input: PatchApplicationInput) => updateApplication(app!.appId, input),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['application', app?.appId] });
-      qc.invalidateQueries({ queryKey: ['dashboard'] });
+      qc.invalidateQueries({ queryKey: applicationKeys.all });
       handleClose();
     },
     onError: (err) => {

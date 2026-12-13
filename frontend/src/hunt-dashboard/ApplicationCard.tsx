@@ -11,6 +11,7 @@ import {
 } from '@mui/material';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type ApplicationWithStages } from '../api/applications';
+import { applicationKeys } from '../api/queryKeys';
 import { createStage } from '../api/stages';
 import ApplicationStageAddDialog from './ApplicationStageAddDialog';
 import ActionItemAddDialog from './ActionItemAddDialog';
@@ -35,7 +36,7 @@ export default function ApplicationCard({ app }: { app: ApplicationWithStages })
     mutationFn: () =>
       createStage(app.appId, { stage: 'Rejected', stageDate: todayIso(), result: 'Rejected' }),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['dashboard'] });
+      qc.invalidateQueries({ queryKey: applicationKeys.all });
     },
   });
 
