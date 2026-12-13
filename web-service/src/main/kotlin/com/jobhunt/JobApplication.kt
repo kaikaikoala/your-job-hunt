@@ -30,4 +30,7 @@ class JobApplication(
 
     @Column(name = "referrer_id")
     val referrerId: UUID? = null,
+
+    @Column(name = "hunt_id")
+    val huntId: UUID? = null,
 )

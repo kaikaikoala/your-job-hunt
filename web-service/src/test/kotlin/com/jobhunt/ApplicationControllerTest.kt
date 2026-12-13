@@ -2,9 +2,14 @@ package com.jobhunt
 
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseToken
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.mockito.ArgumentCaptor
+import org.mockito.ArgumentMatchers.any
 import org.mockito.Mockito.mock
+import org.mockito.Mockito.never
+import org.mockito.Mockito.verify
 import org.mockito.Mockito.`when`
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest
@@ -14,7 +19,9 @@ import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.http.MediaType
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.get
+import org.springframework.test.web.servlet.patch
 import org.springframework.test.web.servlet.post
+import java.time.LocalDate
 import java.util.UUID
 
 @WebMvcTest(ApplicationController::class)
@@ -42,9 +49,25 @@ class ApplicationControllerTest {
     @MockBean
     lateinit var applicationQueryService: ApplicationQueryService
 
+    @MockBean
+    lateinit var huntRepo: HuntRepository
+
     private val testFirebaseUid = "test-uid"
     private val testUserId = UUID.fromString("00000000-0000-0000-0000-000000000099")
     private val validToken = "valid-token"
+    private val activeHuntId = UUID.fromString("00000000-0000-0000-0000-000000000077")
+
+    private fun stubActiveHunt() {
+        val hunt = Hunt(
+            huntId = activeHuntId,
+            userId = testUserId,
+            name = "My first hunt",
+            startDate = LocalDate.parse("2026-01-01"),
+            status = Hunt.ACTIVE,
+        )
+        `when`(huntRepo.findFirstByUserIdAndStatusOrderByStartDateDescCreatedAtDesc(testUserId, Hunt.ACTIVE))
+            .thenReturn(hunt)
+    }
 
     @BeforeEach
     fun setupAuth() {
@@ -75,6 +98,7 @@ class ApplicationControllerTest {
             company = "Stripe",
             role = "Engineer",
         )
+        stubActiveHunt()
         `when`(repo.save(org.mockito.ArgumentMatchers.any(JobApplication::class.java))).thenReturn(savedApp)
 
         mvc.post("/applications") {
@@ -91,6 +115,7 @@ class ApplicationControllerTest {
 
     @Test
     fun `POST applications with duplicate URL returns 409`() {
+        stubActiveHunt()
         `when`(repo.save(org.mockito.ArgumentMatchers.any(JobApplication::class.java)))
             .thenThrow(DataIntegrityViolationException("duplicate key"))
 
@@ -101,6 +126,71 @@ class ApplicationControllerTest {
         }.andExpect {
             status { isConflict() }
         }
+    }
+
+    @Test
+    fun `POST applications saves entity with active hunt id`() {
+        stubActiveHunt()
+        `when`(repo.save(any(JobApplication::class.java))).thenAnswer { it.arguments[0] }
+
+        mvc.post("/applications") {
+            header("Authorization", "Bearer $validToken")
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"company":"Stripe","role":"Engineer"}"""
+        }.andExpect {
+            status { isCreated() }
+        }
+
+        val captor = ArgumentCaptor.forClass(JobApplication::class.java)
+        verify(repo).save(captor.capture())
+        assertEquals(activeHuntId, captor.value.huntId)
+        assertEquals(testUserId, captor.value.userId)
+    }
+
+    @Test
+    fun `POST applications with no active hunt returns 400`() {
+        `when`(huntRepo.findFirstByUserIdAndStatusOrderByStartDateDescCreatedAtDesc(testUserId, Hunt.ACTIVE))
+            .thenReturn(null)
+
+        mvc.post("/applications") {
+            header("Authorization", "Bearer $validToken")
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"company":"Stripe","role":"Engineer"}"""
+        }.andExpect {
+            status { isBadRequest() }
+        }
+
+        verify(repo, never()).save(any(JobApplication::class.java))
+    }
+
+    // ── PATCH /applications/{id} ─────────────────────────────────────────────
+
+    @Test
+    fun `PATCH applications preserves huntId`() {
+        val appId = UUID.fromString("00000000-0000-0000-0000-000000000003")
+        val existing = JobApplication(
+            appId = appId,
+            userId = testUserId,
+            company = "Stripe",
+            role = "Engineer",
+            huntId = activeHuntId,
+        )
+        `when`(repo.findByAppIdAndUserId(appId, testUserId)).thenReturn(existing)
+        `when`(repo.save(any(JobApplication::class.java))).thenAnswer { it.arguments[0] }
+
+        mvc.patch("/applications/$appId") {
+            header("Authorization", "Bearer $validToken")
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"role":"Staff Engineer"}"""
+        }.andExpect {
+            status { isOk() }
+            jsonPath("$.role") { value("Staff Engineer") }
+        }
+
+        val captor = ArgumentCaptor.forClass(JobApplication::class.java)
+        verify(repo).save(captor.capture())
+        assertEquals(activeHuntId, captor.value.huntId)
+        assertEquals("Staff Engineer", captor.value.role)
     }
 
     // ── GET /applications ────────────────────────────────────────────────────

@@ -75,6 +75,7 @@ class ApplicationController(
     private val stageRepo: ApplicationStageRepository,
     private val actionItemRepo: ActionItemRepository,
     private val queryService: ApplicationQueryService,
+    private val huntRepo: HuntRepository,
 ) {
 
     @PostMapping
@@ -82,6 +83,8 @@ class ApplicationController(
     @Transactional
     fun createApplication(@RequestBody request: CreateApplicationRequest): ApplicationResponse {
         val userId = UUID.fromString(SecurityContextHolder.getContext().authentication.name)
+        val hunt = huntRepo.findFirstByUserIdAndStatusOrderByStartDateDescCreatedAtDesc(userId, Hunt.ACTIVE)
+            ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "No active hunt")
         val entity = JobApplication(
             userId = userId,
             company = request.company,
@@ -89,6 +92,7 @@ class ApplicationController(
             jobPostingUrl = request.jobPostingUrl,
             salaryRange = request.salaryRange,
             referrerId = request.referrerId?.let { runCatching { UUID.fromString(it) }.getOrNull() },
+            huntId = hunt.huntId,
         )
         val saved = try {
             repo.save(entity)
@@ -159,6 +163,7 @@ class ApplicationController(
                 jobPostingUrl = if (request.jobPostingUrl != null) request.jobPostingUrl.ifBlank { null } else existing.jobPostingUrl,
                 salaryRange = if (request.salaryRange != null) request.salaryRange.ifBlank { null } else existing.salaryRange,
                 referrerId = newReferrerId,
+                huntId = existing.huntId,
             )
         )
         val latest = stageRepo.findLatestByAppId(updated.appId, org.springframework.data.domain.PageRequest.of(0, 1)).firstOrNull()
