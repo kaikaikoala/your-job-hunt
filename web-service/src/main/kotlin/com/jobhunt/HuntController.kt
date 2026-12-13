@@ -4,11 +4,20 @@ import org.springframework.http.HttpStatus
 import org.springframework.security.core.context.SecurityContextHolder
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
+import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.server.ResponseStatusException
+import java.time.LocalDate
 import java.util.UUID
+
+data class CreateHuntRequest(
+    val name: String,
+    val description: String? = null,
+    val startDate: String,
+)
 
 data class HuntResponse(
     val huntId: String,
@@ -83,6 +92,34 @@ class HuntController(
                 )
             },
         )
+    }
+
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    fun createHunt(@RequestBody request: CreateHuntRequest): HuntResponse {
+        val userId = UUID.fromString(SecurityContextHolder.getContext().authentication.name)
+        val name = request.name.trim()
+        if (name.isEmpty()) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "name must not be blank")
+        }
+        if (name.length > 255) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "name must be at most 255 characters")
+        }
+        // LocalDate.parse uses ISO_LOCAL_DATE, so only YYYY-MM-DD is accepted.
+        val startDate = runCatching { LocalDate.parse(request.startDate) }.getOrElse {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "startDate must be an ISO date (YYYY-MM-DD)")
+        }
+        val hunt = huntRepo.save(
+            Hunt(
+                userId = userId,
+                name = name,
+                description = request.description?.takeIf { it.isNotBlank() },
+                startDate = startDate,
+                endDate = null,
+                status = Hunt.ACTIVE,
+            )
+        )
+        return hunt.toResponse()
     }
 
     @GetMapping("/{huntId}/applications")
