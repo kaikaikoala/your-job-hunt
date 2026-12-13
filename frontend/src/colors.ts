@@ -72,6 +72,9 @@ export const STAGE_COLORS: Record<string, string> = {
   Technical: primary,
   Offer: success,
   Rejected: error,
+  Accepted: successDark,
+  Declined: warning,
+  Ghosted: outlineVariant,
 };
 
 export function stageColor(stage?: string): string {
