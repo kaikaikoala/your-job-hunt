@@ -1,5 +1,7 @@
 import { useState } from "react";
-import { Box, Button, Typography } from "@mui/material";
+import { Link as RouterLink, useParams } from "react-router-dom";
+import axios from "axios";
+import { Box, Button, Chip, Typography } from "@mui/material";
 import { useApplications } from "./useApplications";
 import { isTerminalStage } from "../stages";
 import ApplicationAddDialog from "./ApplicationAddDialog";
@@ -8,16 +10,19 @@ import Footer from "../shared/Footer";
 import ApplicationSankeyGraph, { computeSankeyLinks } from "./ApplicationSankeyGraph";
 import ApplicationList from "./ApplicationList";
 import EmailSyncButton from "./EmailSyncButton";
+import { formatHuntInterval } from "./huntFormat";
 import { surface, onSurface, onSurfaceVariant } from "../colors";
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 export default function ApplicationPipelinePage() {
+  const { huntId = "" } = useParams<{ huntId: string }>();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [selectedNode, setSelectedNode] = useState<string | null>(null);
 
-  const { data, isLoading } = useApplications();
+  const { data, isLoading, error } = useApplications(huntId);
 
+  const hunt = data?.hunt;
   const applications = data?.applications;
   const sankeyLinks = computeSankeyLinks(applications ?? []);
 
@@ -26,6 +31,22 @@ export default function ApplicationPipelinePage() {
         app.stages.some((s) => s.stage === selectedNode),
       )
     : applications?.filter((app) => !isTerminalStage(app.latestStage?.stage));
+
+  if (axios.isAxiosError(error) && error.response?.status === 404) {
+    return (
+      <Box sx={{ minHeight: "100vh", bgcolor: surface }}>
+        <NavBar activeLink="application-pipeline" />
+        <Box sx={{ textAlign: "center", pt: "96px" }}>
+          <Typography variant="h6" sx={{ color: onSurfaceVariant }}>
+            Hunt not found
+          </Typography>
+          <Button component={RouterLink} to="/hunt" sx={{ mt: 2 }}>
+            Back to hunts
+          </Button>
+        </Box>
+      </Box>
+    );
+  }
 
   return (
     <Box sx={{ minHeight: "100vh", bgcolor: surface }}>
@@ -56,11 +77,32 @@ export default function ApplicationPipelinePage() {
                 mb: 1,
               }}
             >
-              The Hunt Dashboard
+              {hunt?.name}
             </Typography>
-            <Typography sx={{ color: onSurfaceVariant, fontSize: 16 }}>
-              Your professional journey, curated.
-            </Typography>
+            {hunt && (
+              <Box
+                sx={{
+                  display: "flex",
+                  flexWrap: "wrap",
+                  alignItems: "center",
+                  gap: 1.5,
+                }}
+              >
+                <Chip
+                  label={hunt.status === "active" ? "Active" : "Complete"}
+                  size="small"
+                  color={hunt.status === "active" ? "primary" : "default"}
+                />
+                <Typography sx={{ color: onSurfaceVariant, fontSize: 16 }}>
+                  {formatHuntInterval(hunt.startDate, hunt.endDate)}
+                </Typography>
+                {hunt.description && (
+                  <Typography sx={{ color: onSurfaceVariant, fontSize: 16 }}>
+                    {hunt.description}
+                  </Typography>
+                )}
+              </Box>
+            )}
           </Box>
           <Box sx={{ display: "flex", gap: 2 }}>
             <EmailSyncButton />
@@ -106,6 +148,7 @@ export default function ApplicationPipelinePage() {
       <ApplicationAddDialog
         open={dialogOpen}
         onClose={() => setDialogOpen(false)}
+        huntId={huntId}
       />
       <Footer />
     </Box>

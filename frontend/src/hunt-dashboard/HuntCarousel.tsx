@@ -10,7 +10,7 @@ export default function HuntCarousel() {
   const navigate = useNavigate();
   const { data: hunts, isPending } = useQuery({ queryKey: huntKeys.all, queryFn: fetchHunts });
 
-  const hasActiveHunt = (hunts ?? []).some((h) => h.status === "active");
+  const firstActive = (hunts ?? []).find((h) => h.status === "active");
 
   function renderBody() {
     if (isPending) {
@@ -51,12 +51,12 @@ export default function HuntCarousel() {
         <Typography sx={{ fontFamily: "Manrope, sans-serif", fontWeight: 700, fontSize: 18, color: onSurface }}>
           Your hunts
         </Typography>
-        {hasActiveHunt && (
+        {firstActive && (
           <Chip
             label="Go to active hunt"
             size="small"
             clickable
-            onClick={() => navigate("/application-pipeline")}
+            onClick={() => navigate(`/application-pipeline/${firstActive.huntId}`)}
             sx={{ fontSize: 11, height: 24 }}
           />
         )}

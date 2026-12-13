@@ -137,7 +137,7 @@ export default function ApplicationPipelineCard({ hunt }: { hunt: HuntSummary })
       <Button
         variant="text"
         fullWidth
-        onClick={() => navigate("/application-pipeline")}
+        onClick={() => navigate(`/application-pipeline/${hunt.huntId}`)}
         sx={{ mt: 3, zIndex: 1 }}
       >
         See all

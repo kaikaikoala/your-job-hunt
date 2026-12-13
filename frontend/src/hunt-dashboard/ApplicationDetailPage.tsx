@@ -93,11 +93,15 @@ export default function ApplicationDetailPage() {
     enabled: !!app?.referrerId,
   });
 
+  const pipelinePath = app?.huntId
+    ? `/application-pipeline/${app.huntId}`
+    : "/application-pipeline";
+
   const deleteMutation = useMutation({
     mutationFn: () => deleteApplication(id!),
     onSuccess: () => {
       invalidateApplicationData(qc);
-      navigate("/application-pipeline");
+      navigate(pipelinePath);
     },
   });
 
@@ -121,7 +125,7 @@ export default function ApplicationDetailPage() {
             Application not found.
           </Typography>
           <Button
-            onClick={() => navigate("/application-pipeline")}
+            onClick={() => navigate(pipelinePath)}
             sx={{ mt: 2 }}
           >
             Back to Dashboard
@@ -148,7 +152,7 @@ export default function ApplicationDetailPage() {
               arrow_back
             </span>
           }
-          onClick={() => navigate("/application-pipeline")}
+          onClick={() => navigate(pipelinePath)}
           sx={{ mb: 3, color: onSurfaceVariant, fontWeight: 600 }}
         >
           Dashboard
