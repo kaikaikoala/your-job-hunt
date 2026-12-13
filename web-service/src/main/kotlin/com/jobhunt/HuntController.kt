@@ -1,0 +1,80 @@
+package com.jobhunt
+
+import org.springframework.http.HttpStatus
+import org.springframework.security.core.context.SecurityContextHolder
+import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.ResponseStatus
+import org.springframework.web.bind.annotation.RestController
+import java.util.UUID
+
+data class HuntResponse(
+    val huntId: String,
+    val name: String,
+    val description: String?,
+    val status: String,
+    val startDate: String,
+    val endDate: String?,
+)
+
+data class StageCountsResponse(
+    val applied: Int = 0,
+    val inProgress: Int = 0,
+    val offer: Int = 0,
+    val rejected: Int = 0,
+    val ghosted: Int = 0,
+    val declined: Int = 0,
+    val accepted: Int = 0,
+)
+
+// Flat: every HuntResponse field plus stageCounts (data classes can't extend each other).
+data class HuntSummaryResponse(
+    val huntId: String,
+    val name: String,
+    val description: String?,
+    val status: String,
+    val startDate: String,
+    val endDate: String?,
+    val stageCounts: StageCountsResponse,
+)
+
+data class HuntsResponse(
+    val hunts: List<HuntSummaryResponse>,
+)
+
+// Active hunts (newest startDate first), then complete hunts (newest endDate first);
+// createdAt desc breaks ties in both groups.
+internal val huntListOrder: Comparator<Hunt> =
+    compareBy<Hunt> { if (it.status == Hunt.ACTIVE) 0 else 1 }
+        .thenByDescending { if (it.status == Hunt.ACTIVE) it.startDate else it.endDate }
+        .thenByDescending { it.createdAt }
+
+@RestController
+@RequestMapping("/hunts")
+class HuntController(
+    private val huntRepo: HuntRepository,
+    private val queryService: ApplicationQueryService,
+) {
+
+    @GetMapping
+    @ResponseStatus(HttpStatus.OK)
+    fun listHunts(): HuntsResponse {
+        val userId = UUID.fromString(SecurityContextHolder.getContext().authentication.name)
+        val hunts = huntRepo.findAllByUserId(userId).sortedWith(huntListOrder)
+        if (hunts.isEmpty()) return HuntsResponse(emptyList())
+        val counts = queryService.stageCountsByHunt(userId)
+        return HuntsResponse(
+            hunts = hunts.map { hunt ->
+                HuntSummaryResponse(
+                    huntId = hunt.huntId.toString(),
+                    name = hunt.name,
+                    description = hunt.description,
+                    status = hunt.status,
+                    startDate = hunt.startDate.toString(),
+                    endDate = hunt.endDate?.toString(),
+                    stageCounts = counts[hunt.huntId] ?: StageCountsResponse(),
+                )
+            },
+        )
+    }
+}
