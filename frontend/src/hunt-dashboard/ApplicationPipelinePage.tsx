@@ -5,6 +5,7 @@ import { Box, Button, Chip, Typography } from "@mui/material";
 import { useApplications } from "./useApplications";
 import { isTerminalStage } from "../stages";
 import ApplicationAddDialog from "./ApplicationAddDialog";
+import HuntEndDialog from "./HuntEndDialog";
 import NavBar from "../shared/NavBar";
 import Footer from "../shared/Footer";
 import ApplicationSankeyGraph, { computeSankeyLinks } from "./ApplicationSankeyGraph";
@@ -18,6 +19,7 @@ import { surface, onSurface, onSurfaceVariant } from "../colors";
 export default function ApplicationPipelinePage() {
   const { huntId = "" } = useParams<{ huntId: string }>();
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [endDialogOpen, setEndDialogOpen] = useState(false);
   const [selectedNode, setSelectedNode] = useState<string | null>(null);
 
   const { data, isLoading, error } = useApplications(huntId);
@@ -93,6 +95,15 @@ export default function ApplicationPipelinePage() {
                   size="small"
                   color={hunt.status === "active" ? "primary" : "default"}
                 />
+                {hunt.status === "active" && (
+                  <Button
+                    variant="outlined"
+                    size="small"
+                    onClick={() => setEndDialogOpen(true)}
+                  >
+                    End hunt
+                  </Button>
+                )}
                 <Typography sx={{ color: onSurfaceVariant, fontSize: 16 }}>
                   {formatHuntInterval(hunt.startDate, hunt.endDate)}
                 </Typography>
@@ -150,6 +161,14 @@ export default function ApplicationPipelinePage() {
         onClose={() => setDialogOpen(false)}
         huntId={huntId}
       />
+      {hunt && (
+        <HuntEndDialog
+          open={endDialogOpen}
+          onClose={() => setEndDialogOpen(false)}
+          hunt={hunt}
+          applications={applications ?? []}
+        />
+      )}
       <Footer />
     </Box>
   );

@@ -43,3 +43,8 @@ export interface CreateHuntInput {
 
 export const createHunt = (input: CreateHuntInput): Promise<Hunt> =>
   axiosInstance.post('/hunts', input).then((r) => r.data);
+
+export const completeHunt = (huntId: string, acceptedAppId?: string): Promise<Hunt> =>
+  axiosInstance
+    .post(`/hunts/${huntId}/complete`, acceptedAppId ? { acceptedAppId } : {})
+    .then((r) => r.data);
