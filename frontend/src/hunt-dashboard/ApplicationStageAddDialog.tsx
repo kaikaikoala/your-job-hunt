@@ -37,11 +37,12 @@ interface Props {
   open: boolean;
   appId: string;
   onClose: () => void;
+  onStageAdded?: (stage: string) => void;
 }
 
 const todayIso = () => new Date().toISOString().slice(0, 10);
 
-export default function AddStageDialog({ open, appId, onClose }: Props) {
+export default function AddStageDialog({ open, appId, onClose, onStageAdded }: Props) {
   const qc = useQueryClient();
   const [stage, setStage] = useState('');
   const [stageSelect, setStageSelect] = useState('');
@@ -50,9 +51,10 @@ export default function AddStageDialog({ open, appId, onClose }: Props) {
 
   const mutation = useMutation({
     mutationFn: (input: CreateStageInput) => createStage(appId, input),
-    onSuccess: () => {
+    onSuccess: (_data, input) => {
       qc.invalidateQueries({ queryKey: ['stages', appId] });
       invalidateApplicationData(qc);
+      onStageAdded?.(input.stage);
       handleClose();
     },
   });
