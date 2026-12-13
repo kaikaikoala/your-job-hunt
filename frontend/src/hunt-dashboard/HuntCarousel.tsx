@@ -1,14 +1,17 @@
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { Box, Chip, CircularProgress, Typography } from "@mui/material";
+import { Box, Button, Chip, CircularProgress, Stack, Typography } from "@mui/material";
 import { fetchHunts } from "../api/hunts";
 import { huntKeys } from "../api/queryKeys";
 import ApplicationPipelineCard from "./ApplicationPipelineCard";
+import HuntAddDialog from "./HuntAddDialog";
 import { onSurface, onSurfaceVariant } from "../colors";
 
 export default function HuntCarousel() {
   const navigate = useNavigate();
   const { data: hunts, isPending } = useQuery({ queryKey: huntKeys.all, queryFn: fetchHunts });
+  const [addOpen, setAddOpen] = useState(false);
 
   const firstActive = (hunts ?? []).find((h) => h.status === "active");
 
@@ -21,7 +24,14 @@ export default function HuntCarousel() {
       );
     }
     if (!hunts || hunts.length === 0) {
-      return <Typography sx={{ color: onSurfaceVariant, py: 6 }}>No hunts yet.</Typography>;
+      return (
+        <Stack spacing={2} sx={{ alignItems: "flex-start", py: 6 }}>
+          <Typography sx={{ color: onSurfaceVariant }}>No hunts yet.</Typography>
+          <Button variant="contained" onClick={() => setAddOpen(true)}>
+            Start a hunt
+          </Button>
+        </Stack>
+      );
     }
     return (
       <Box
@@ -51,17 +61,27 @@ export default function HuntCarousel() {
         <Typography sx={{ fontFamily: "Manrope, sans-serif", fontWeight: 700, fontSize: 18, color: onSurface }}>
           Your hunts
         </Typography>
-        {firstActive && (
+        <Stack direction="row" spacing={1}>
+          {firstActive && (
+            <Chip
+              label="Go to active hunt"
+              size="small"
+              clickable
+              onClick={() => navigate(`/application-pipeline/${firstActive.huntId}`)}
+              sx={{ fontSize: 11, height: 24 }}
+            />
+          )}
           <Chip
-            label="Go to active hunt"
+            label="New hunt"
             size="small"
             clickable
-            onClick={() => navigate(`/application-pipeline/${firstActive.huntId}`)}
+            onClick={() => setAddOpen(true)}
             sx={{ fontSize: 11, height: 24 }}
           />
-        )}
+        </Stack>
       </Box>
       {renderBody()}
+      <HuntAddDialog open={addOpen} onClose={() => setAddOpen(false)} />
     </Box>
   );
 }

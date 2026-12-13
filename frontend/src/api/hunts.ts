@@ -34,3 +34,12 @@ export interface HuntApplications {
 
 export const fetchHuntApplications = (huntId: string): Promise<HuntApplications> =>
   axiosInstance.get(`/hunts/${huntId}/applications`).then((r) => r.data);
+
+export interface CreateHuntInput {
+  name: string;
+  description?: string;
+  startDate: string;
+}
+
+export const createHunt = (input: CreateHuntInput): Promise<Hunt> =>
+  axiosInstance.post('/hunts', input).then((r) => r.data);
