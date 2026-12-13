@@ -1,6 +1,7 @@
 import { useNavigate } from "react-router-dom";
 import { Box, Chip, Paper, Typography } from "@mui/material";
 import { useApplications } from "./useApplications";
+import { isTerminalStage } from "../stages";
 import {
   onSurface,
   onSurfaceVariant,
@@ -29,7 +30,7 @@ export default function ApplicationPipelineCard() {
   const allStages = (data?.applications ?? []).flatMap((a) => a.stages);
   const appliedCount = allStages.filter((s) => s.stage === "Applied").length;
   const interviewsCount = allStages.filter(
-    (s) => s.stage !== "Applied" && s.stage !== "Offer" && s.stage !== "Rejected",
+    (s) => s.stage !== "Applied" && s.stage !== "Offer" && !isTerminalStage(s.stage),
   ).length;
   const offersCount = allStages.filter((s) => s.stage === "Offer").length;
 
