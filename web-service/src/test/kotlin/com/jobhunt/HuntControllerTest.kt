@@ -2,17 +2,25 @@ package com.jobhunt
 
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseToken
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.mockito.ArgumentCaptor
+import org.mockito.ArgumentMatchers.any
 import org.mockito.Mockito.mock
+import org.mockito.Mockito.never
+import org.mockito.Mockito.verify
 import org.mockito.Mockito.verifyNoInteractions
 import org.mockito.Mockito.`when`
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest
 import org.springframework.boot.test.mock.mockito.MockBean
 import org.springframework.context.annotation.Import
+import org.springframework.http.MediaType
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.get
+import org.springframework.test.web.servlet.post
 import java.time.Instant
 import java.time.LocalDate
 import java.util.UUID
@@ -265,5 +273,126 @@ class HuntControllerTest {
             jsonPath("$.applications[0].stages[0].stageDate") { value("2026-01-01") }
             jsonPath("$.applications[0].stages[0].createdAt") { value("2026-01-01T00:00:00Z") }
         }
+    }
+
+    // ── POST /hunts ──────────────────────────────────────────────────────────
+
+    @Test
+    fun `POST hunts without auth returns 401`() {
+        mvc.post("/hunts") {
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"name":"Dec 2026 Hunt","startDate":"2026-12-13"}"""
+        }.andExpect {
+            status { isUnauthorized() }
+        }
+        verifyNoInteractions(huntRepo)
+    }
+
+    @Test
+    fun `POST hunts creates active hunt with trimmed name and returns 201`() {
+        `when`(huntRepo.save(any(Hunt::class.java))).thenAnswer { it.arguments[0] }
+
+        val result = mvc.post("/hunts") {
+            header("Authorization", "Bearer $validToken")
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"name":"  Dec 2026 Hunt  ","description":"Backend roles","startDate":"2026-12-13"}"""
+        }.andExpect {
+            status { isCreated() }
+            jsonPath("$.name") { value("Dec 2026 Hunt") }
+            jsonPath("$.description") { value("Backend roles") }
+            jsonPath("$.status") { value("active") }
+            jsonPath("$.startDate") { value("2026-12-13") }
+            jsonPath("$.endDate") { value(null as Any?) }
+            jsonPath("$.stageCounts") { doesNotExist() }
+        }.andReturn()
+
+        val captor = ArgumentCaptor.forClass(Hunt::class.java)
+        verify(huntRepo).save(captor.capture())
+        val saved = captor.value
+        assertEquals(testUserId, saved.userId)
+        assertEquals("Dec 2026 Hunt", saved.name)
+        assertEquals("Backend roles", saved.description)
+        assertEquals(LocalDate.parse("2026-12-13"), saved.startDate)
+        assertNull(saved.endDate)
+        assertEquals(Hunt.ACTIVE, saved.status)
+        assertEquals(
+            "\"huntId\":\"${saved.huntId}\"",
+            Regex("\"huntId\":\"[^\"]+\"").find(result.response.contentAsString)?.value,
+        )
+    }
+
+    @Test
+    fun `POST hunts stores blank description as null`() {
+        `when`(huntRepo.save(any(Hunt::class.java))).thenAnswer { it.arguments[0] }
+
+        mvc.post("/hunts") {
+            header("Authorization", "Bearer $validToken")
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"name":"Hunt","description":"   ","startDate":"2026-12-13"}"""
+        }.andExpect {
+            status { isCreated() }
+            jsonPath("$.description") { value(null as Any?) }
+        }
+
+        val captor = ArgumentCaptor.forClass(Hunt::class.java)
+        verify(huntRepo).save(captor.capture())
+        assertNull(captor.value.description)
+    }
+
+    private fun expectCreateHuntBadRequest(body: String, reason: String) {
+        mvc.post("/hunts") {
+            header("Authorization", "Bearer $validToken")
+            contentType = MediaType.APPLICATION_JSON
+            content = body
+        }.andExpect {
+            status { isBadRequest() }
+            status { reason(reason) }
+        }
+        verify(huntRepo, never()).save(any(Hunt::class.java))
+    }
+
+    @Test
+    fun `POST hunts with blank name returns 400`() {
+        expectCreateHuntBadRequest(
+            """{"name":"   ","startDate":"2026-12-13"}""",
+            "name must not be blank",
+        )
+    }
+
+    @Test
+    fun `POST hunts with name longer than 255 characters returns 400`() {
+        expectCreateHuntBadRequest(
+            """{"name":"${"a".repeat(256)}","startDate":"2026-12-13"}""",
+            "name must be at most 255 characters",
+        )
+    }
+
+    @Test
+    fun `POST hunts with 255 character name padded by spaces is accepted`() {
+        `when`(huntRepo.save(any(Hunt::class.java))).thenAnswer { it.arguments[0] }
+
+        mvc.post("/hunts") {
+            header("Authorization", "Bearer $validToken")
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"name":"  ${"a".repeat(255)}  ","startDate":"2026-12-13"}"""
+        }.andExpect {
+            status { isCreated() }
+        }
+    }
+
+    @Test
+    fun `POST hunts with non-ISO startDate returns 400`() {
+        expectCreateHuntBadRequest(
+            """{"name":"Hunt","startDate":"12/13/2026"}""",
+            "startDate must be an ISO date (YYYY-MM-DD)",
+        )
+    }
+
+    @Test
+    fun `POST hunts with impossible startDate returns 400`() {
+        expectCreateHuntBadRequest(
+            """{"name":"Hunt","startDate":"2026-02-30"}""",
+            "startDate must be an ISO date (YYYY-MM-DD)",
+        )
     }
 }

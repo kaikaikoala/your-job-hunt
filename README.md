@@ -385,6 +385,7 @@ Group applications into job hunts. A user may have several `active` hunts.
 | Method | Path | Description | Status Codes |
 |:-------|:-----|:------------|:-------------|
 | **GET** | `/hunts` | List hunts with per-stage counts: active (newest `start_date` first), then complete (newest `end_date` first). `applied` / `inProgress` / `offer` count stage rows; `rejected` / `ghosted` / `declined` / `accepted` count applications whose latest stage is that value | `200` |
+| **POST** | `/hunts` | Create an `active` hunt from `{ name, description?, startDate }`: `name` is trimmed (1–255 chars), a blank `description` is stored as null, `startDate` is `YYYY-MM-DD` | `201` / `400 (invalid name or startDate)` |
 | **GET** | `/hunts/{hunt_id}/applications` | `{ hunt, applications }`: the hunt plus its applications with latest stage and all stages (the dashboard body, scoped to one hunt) | `200` / `404 (not the user's hunt)` |
 
 #### Applications
