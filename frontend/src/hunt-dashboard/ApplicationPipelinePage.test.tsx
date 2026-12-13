@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { ThemeProvider } from '@mui/material/styles';
@@ -85,5 +86,25 @@ describe('ApplicationPipelinePage', () => {
     renderPage('missing');
     expect(await screen.findByText('Hunt not found')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Back to hunts' })).toHaveAttribute('href', '/hunt');
+  });
+
+  it('shows an End hunt button for an active hunt that opens the dialog', async () => {
+    vi.mocked(huntsApi.fetchHuntApplications).mockResolvedValue({
+      hunt: makeHunt(),
+      applications: [],
+    });
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'End hunt' }));
+    expect(await screen.findByText('End this hunt?')).toBeInTheDocument();
+  });
+
+  it('hides the End hunt button for a completed hunt', async () => {
+    vi.mocked(huntsApi.fetchHuntApplications).mockResolvedValue({
+      hunt: makeHunt({ status: 'complete', endDate: '2027-03-03' }),
+      applications: [],
+    });
+    renderPage();
+    expect(await screen.findByText('Complete')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'End hunt' })).not.toBeInTheDocument();
   });
 });
