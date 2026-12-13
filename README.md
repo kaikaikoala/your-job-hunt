@@ -266,6 +266,19 @@ erDiagram
     users ||--o| email_settings : ""
     users ||--o{ email_syncs : ""
     users ||--o{ applications : ""
+    users ||--o{ hunts : ""
+    hunts ||--o{ applications : ""
+
+    hunts {
+        uuid hunt_id PK
+        uuid user_id FK
+        string name
+        text description
+        date start_date
+        date end_date
+        string status
+        timestamp created_at
+    }
 
     email_settings {
         uuid user_id PK
@@ -301,6 +314,7 @@ erDiagram
     applications {
         uuid app_id PK
         uuid user_id FK
+        uuid hunt_id FK
         string company
         string role
         string job_posting_url
