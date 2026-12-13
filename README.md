@@ -385,13 +385,14 @@ Group applications into job hunts. A user may have several `active` hunts.
 | Method | Path | Description | Status Codes |
 |:-------|:-----|:------------|:-------------|
 | **GET** | `/hunts` | List hunts with per-stage counts: active (newest `start_date` first), then complete (newest `end_date` first). `applied` / `inProgress` / `offer` count stage rows; `rejected` / `ghosted` / `declined` / `accepted` count applications whose latest stage is that value | `200` |
+| **GET** | `/hunts/{hunt_id}/applications` | `{ hunt, applications }`: the hunt plus its applications with latest stage and all stages (the dashboard body, scoped to one hunt) | `200` / `404 (not the user's hunt)` |
 
 #### Applications
 Track your job applications and their origin.
 
 | Method | Path | Description | Status Codes |
 |:-------|:-----|:------------|:-------------|
-| **POST** | `/applications` | Create application in the user's active hunt with the newest `start_date` | `201` / `400 (no active hunt)` / `409 (dup URL)` |
+| **POST** | `/applications` | Create application in the optional `huntId` (any of the user's hunts, active or complete); if omitted, in the user's active hunt with the newest `start_date` | `201` / `400 (unknown hunt / no active hunt)` / `409 (dup URL)` |
 | **GET** | `/applications` | Get all applications | `200` |
 | **GET** | `/applications/dashboard` | Applications joined with latest stage — purpose-built for the hunt dashboard | `200` |
 | **GET** | `/applications/{app_id}` | Get application (typically used in conjunction with GET /applications/{app_id}/stages)| `200` / `404` |

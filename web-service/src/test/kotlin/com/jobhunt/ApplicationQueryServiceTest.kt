@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.mockito.ArgumentMatchers.anyCollection
 import org.mockito.Mockito.mock
+import org.mockito.Mockito.never
 import org.mockito.Mockito.times
 import org.mockito.Mockito.verify
 import org.mockito.Mockito.verifyNoInteractions
@@ -125,6 +126,26 @@ class ApplicationQueryServiceTest {
         assertEquals(1, result[1].stages.size)
         assertNull(result[2].latestStage)
         assertTrue(result[2].stages.isEmpty())
+    }
+
+    @Test
+    fun `huntId scopes the query to that hunt and fills huntId`() {
+        val huntId = UUID.fromString("00000000-0000-0000-0000-0000000000c1")
+        val a = JobApplication(
+            appId = UUID.fromString("00000000-0000-0000-0000-000000000001"),
+            userId = userId,
+            company = "Company 1",
+            role = "Role 1",
+            huntId = huntId,
+        )
+        `when`(repo.findAllByUserIdAndHuntId(userId, huntId)).thenReturn(listOf(a))
+        `when`(stageRepo.findAllByAppIdIn(listOf(a.appId))).thenReturn(emptyList())
+
+        val result = service.applicationsWithStages(userId, huntId)
+
+        verify(repo, never()).findAllByUserId(userId)
+        assertEquals(1, result.size)
+        assertEquals(huntId.toString(), result[0].huntId)
     }
 
     // ── stageCountsByHunt ────────────────────────────────────────────────────

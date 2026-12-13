@@ -5,6 +5,7 @@ import com.google.firebase.auth.FirebaseToken
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito.mock
+import org.mockito.Mockito.verifyNoInteractions
 import org.mockito.Mockito.`when`
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest
@@ -138,6 +139,77 @@ class HuntControllerTest {
             jsonPath("$.hunts[1].stageCounts.inProgress") { value(0) }
             jsonPath("$.hunts[1].stageCounts.ghosted") { value(0) }
             jsonPath("$.hunts[1].stageCounts.declined") { value(0) }
+        }
+    }
+
+    // ── GET /hunts/{huntId}/applications ─────────────────────────────────────
+
+    @Test
+    fun `GET hunt applications without auth returns 401`() {
+        mvc.get("/hunts/${UUID.randomUUID()}/applications").andExpect {
+            status { isUnauthorized() }
+        }
+    }
+
+    @Test
+    fun `GET hunt applications for another user's hunt returns 404`() {
+        val otherHuntId = UUID.fromString("00000000-0000-0000-0000-000000000042")
+        `when`(huntRepo.findByHuntIdAndUserId(otherHuntId, testUserId)).thenReturn(null)
+
+        mvc.get("/hunts/$otherHuntId/applications") {
+            header("Authorization", "Bearer $validToken")
+        }.andExpect {
+            status { isNotFound() }
+        }
+        verifyNoInteractions(applicationQueryService)
+    }
+
+    @Test
+    fun `GET hunt applications with unparseable id returns 404`() {
+        mvc.get("/hunts/not-a-uuid/applications") {
+            header("Authorization", "Bearer $validToken")
+        }.andExpect {
+            status { isNotFound() }
+        }
+        verifyNoInteractions(huntRepo, applicationQueryService)
+    }
+
+    @Test
+    fun `GET hunt applications wraps hunt and its applications`() {
+        val h = hunt(1, Hunt.COMPLETE, "2025-01-01", end = "2025-12-01")
+        val appId = "00000000-0000-0000-0000-000000000011"
+        `when`(huntRepo.findByHuntIdAndUserId(h.huntId, testUserId)).thenReturn(h)
+        `when`(applicationQueryService.applicationsWithStages(testUserId, h.huntId)).thenReturn(
+            listOf(
+                ApplicationWithStagesResponse(
+                    appId = appId,
+                    company = "Stripe",
+                    role = "Engineer",
+                    jobPostingUrl = null,
+                    salaryRange = null,
+                    referrerId = null,
+                    huntId = h.huntId.toString(),
+                    latestStage = LatestStageResponse(stage = "Offer", stageDate = "2025-06-01", result = null),
+                    stages = emptyList(),
+                )
+            )
+        )
+
+        mvc.get("/hunts/${h.huntId}/applications") {
+            header("Authorization", "Bearer $validToken")
+        }.andExpect {
+            status { isOk() }
+            jsonPath("$.hunt.huntId") { value(h.huntId.toString()) }
+            jsonPath("$.hunt.name") { value("Hunt 1") }
+            jsonPath("$.hunt.status") { value("complete") }
+            jsonPath("$.hunt.startDate") { value("2025-01-01") }
+            jsonPath("$.hunt.endDate") { value("2025-12-01") }
+            jsonPath("$.hunt.stageCounts") { doesNotExist() }
+            jsonPath("$.applications.length()") { value(1) }
+            jsonPath("$.applications[0].appId") { value(appId) }
+            jsonPath("$.applications[0].huntId") { value(h.huntId.toString()) }
+            jsonPath("$.applications[0].latestStage.stage") { value("Offer") }
+            jsonPath("$.applications[0].stages") { isArray() }
         }
     }
 }
