@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Box, Button, Typography } from "@mui/material";
 import { useApplications } from "./useApplications";
+import { isTerminalStage } from "../stages";
 import ApplicationAddDialog from "./ApplicationAddDialog";
 import NavBar from "../shared/NavBar";
 import Footer from "../shared/Footer";
@@ -24,7 +25,7 @@ export default function ApplicationPipelinePage() {
     ? applications?.filter((app) =>
         app.stages.some((s) => s.stage === selectedNode),
       )
-    : applications?.filter((app) => app.latestStage?.stage !== "Rejected");
+    : applications?.filter((app) => !isTerminalStage(app.latestStage?.stage));
 
   return (
     <Box sx={{ minHeight: "100vh", bgcolor: surface }}>
