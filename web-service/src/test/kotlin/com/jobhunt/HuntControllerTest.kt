@@ -212,4 +212,58 @@ class HuntControllerTest {
             jsonPath("$.applications[0].stages") { isArray() }
         }
     }
+
+    @Test
+    fun `GET hunt applications returns every application and stage field`() {
+        val h = hunt(1, Hunt.ACTIVE, "2026-01-01")
+        val appId = "00000000-0000-0000-0000-000000000011"
+        val referrerId = "00000000-0000-0000-0000-000000000005"
+        val stageId = "00000000-0000-0000-0000-000000000010"
+        `when`(huntRepo.findByHuntIdAndUserId(h.huntId, testUserId)).thenReturn(h)
+        `when`(applicationQueryService.applicationsWithStages(testUserId, h.huntId)).thenReturn(
+            listOf(
+                ApplicationWithStagesResponse(
+                    appId = appId,
+                    company = "Stripe",
+                    role = "Staff Engineer",
+                    jobPostingUrl = "https://stripe.com/jobs/1",
+                    salaryRange = "200k-250k",
+                    referrerId = referrerId,
+                    huntId = h.huntId.toString(),
+                    latestStage = LatestStageResponse(stage = "Applied", stageDate = "2026-01-01", result = null),
+                    stages = listOf(
+                        StageResponse(
+                            appStageId = stageId,
+                            appId = appId,
+                            stage = "Applied",
+                            stageDate = "2026-01-01",
+                            result = null,
+                            createdAt = "2026-01-01T00:00:00Z",
+                        )
+                    ),
+                )
+            )
+        )
+
+        mvc.get("/hunts/${h.huntId}/applications") {
+            header("Authorization", "Bearer $validToken")
+        }.andExpect {
+            status { isOk() }
+            jsonPath("$.applications.length()") { value(1) }
+            jsonPath("$.applications[0].appId") { value(appId) }
+            jsonPath("$.applications[0].company") { value("Stripe") }
+            jsonPath("$.applications[0].role") { value("Staff Engineer") }
+            jsonPath("$.applications[0].jobPostingUrl") { value("https://stripe.com/jobs/1") }
+            jsonPath("$.applications[0].salaryRange") { value("200k-250k") }
+            jsonPath("$.applications[0].referrerId") { value(referrerId) }
+            jsonPath("$.applications[0].latestStage.stage") { value("Applied") }
+            jsonPath("$.applications[0].latestStage.stageDate") { value("2026-01-01") }
+            jsonPath("$.applications[0].stages.length()") { value(1) }
+            jsonPath("$.applications[0].stages[0].appStageId") { value(stageId) }
+            jsonPath("$.applications[0].stages[0].appId") { value(appId) }
+            jsonPath("$.applications[0].stages[0].stage") { value("Applied") }
+            jsonPath("$.applications[0].stages[0].stageDate") { value("2026-01-01") }
+            jsonPath("$.applications[0].stages[0].createdAt") { value("2026-01-01T00:00:00Z") }
+        }
+    }
 }

@@ -2,7 +2,6 @@ import type { QueryClient } from '@tanstack/react-query';
 
 export const applicationKeys = {
   all: ['applications'] as const,
-  dashboard: () => [...applicationKeys.all, 'dashboard'] as const,
   hunt: (huntId: string) => [...applicationKeys.all, 'hunt', huntId] as const,
 };
 

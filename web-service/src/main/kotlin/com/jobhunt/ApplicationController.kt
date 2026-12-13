@@ -67,17 +67,12 @@ data class ApplicationWithStagesResponse(
     val stages: List<StageResponse>,
 )
 
-data class DashboardResponse(
-    val applications: List<ApplicationWithStagesResponse>,
-)
-
 @RestController
 @RequestMapping("/applications")
 class ApplicationController(
     private val repo: ApplicationRepository,
     private val stageRepo: ApplicationStageRepository,
     private val actionItemRepo: ActionItemRepository,
-    private val queryService: ApplicationQueryService,
     private val huntRepo: HuntRepository,
 ) {
 
@@ -127,12 +122,6 @@ class ApplicationController(
             app.toResponse(latest?.toLatestStageResponse())
         }
     }
-
-    @GetMapping("/dashboard")
-    @ResponseStatus(HttpStatus.OK)
-    fun getDashboard(): DashboardResponse = DashboardResponse(
-        applications = queryService.applicationsWithStages(UUID.fromString(SecurityContextHolder.getContext().authentication.name)),
-    )
 
     @GetMapping("/{id}")
     @ResponseStatus(HttpStatus.OK)
