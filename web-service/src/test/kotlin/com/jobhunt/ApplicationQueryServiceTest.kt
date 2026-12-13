@@ -126,4 +126,124 @@ class ApplicationQueryServiceTest {
         assertNull(result[2].latestStage)
         assertTrue(result[2].stages.isEmpty())
     }
+
+    // ── stageCountsByHunt ────────────────────────────────────────────────────
+
+    private val huntA = UUID.fromString("00000000-0000-0000-0000-0000000000a1")
+    private val huntB = UUID.fromString("00000000-0000-0000-0000-0000000000b1")
+
+    private fun appInHunt(n: Int, huntId: UUID?) = JobApplication(
+        appId = UUID.fromString("00000000-0000-0000-0000-00000000000$n"),
+        userId = userId,
+        company = "Company $n",
+        role = "Role $n",
+        huntId = huntId,
+    )
+
+    @Test
+    fun `stage counts with no hunted apps returns empty map without querying stages`() {
+        `when`(repo.findAllByUserId(userId)).thenReturn(listOf(appInHunt(1, null)))
+
+        val result = service.stageCountsByHunt(userId)
+
+        assertTrue(result.isEmpty())
+        verifyNoInteractions(stageRepo)
+    }
+
+    @Test
+    fun `three interview rows count as inProgress 3`() {
+        val a = appInHunt(1, huntA)
+        val t = Instant.parse("2026-01-01T00:00:00Z")
+        `when`(repo.findAllByUserId(userId)).thenReturn(listOf(a))
+        `when`(stageRepo.findAllByAppIdIn(listOf(a.appId))).thenReturn(
+            listOf(
+                stage(a.appId, "Applied", LocalDate.parse("2026-01-01"), t),
+                stage(a.appId, "Interview", LocalDate.parse("2026-01-02"), t),
+                stage(a.appId, "Interview", LocalDate.parse("2026-01-03"), t),
+                stage(a.appId, "Interview", LocalDate.parse("2026-01-04"), t),
+            )
+        )
+
+        val counts = service.stageCountsByHunt(userId).getValue(huntA)
+
+        assertEquals(StageCountsResponse(applied = 1, inProgress = 3), counts)
+    }
+
+    @Test
+    fun `latest stage Rejected counts one rejected application and is not in progress`() {
+        val a = appInHunt(1, huntA)
+        val t = Instant.parse("2026-01-01T00:00:00Z")
+        `when`(repo.findAllByUserId(userId)).thenReturn(listOf(a))
+        `when`(stageRepo.findAllByAppIdIn(listOf(a.appId))).thenReturn(
+            listOf(
+                stage(a.appId, "Applied", LocalDate.parse("2026-01-01"), t),
+                stage(a.appId, "Phone screen", LocalDate.parse("2026-01-02"), t),
+                stage(a.appId, "Rejected", LocalDate.parse("2026-01-03"), t),
+            )
+        )
+
+        val counts = service.stageCountsByHunt(userId).getValue(huntA)
+
+        assertEquals(StageCountsResponse(applied = 1, inProgress = 1, rejected = 1), counts)
+    }
+
+    @Test
+    fun `terminal row that is not the latest stage does not count as terminal`() {
+        val a = appInHunt(1, huntA)
+        val t = Instant.parse("2026-01-01T00:00:00Z")
+        `when`(repo.findAllByUserId(userId)).thenReturn(listOf(a))
+        `when`(stageRepo.findAllByAppIdIn(listOf(a.appId))).thenReturn(
+            listOf(
+                stage(a.appId, "Rejected", LocalDate.parse("2026-01-01"), t),
+                stage(a.appId, "Offer", LocalDate.parse("2026-01-05"), t),
+            )
+        )
+
+        val counts = service.stageCountsByHunt(userId).getValue(huntA)
+
+        assertEquals(StageCountsResponse(offer = 1), counts)
+    }
+
+    @Test
+    fun `free-text stages count as in progress`() {
+        val a = appInHunt(1, huntA)
+        val t = Instant.parse("2026-01-01T00:00:00Z")
+        `when`(repo.findAllByUserId(userId)).thenReturn(listOf(a))
+        `when`(stageRepo.findAllByAppIdIn(listOf(a.appId))).thenReturn(
+            listOf(
+                stage(a.appId, "Other: chat", LocalDate.parse("2026-01-01"), t),
+                stage(a.appId, "Other: coffee", LocalDate.parse("2026-01-02"), t),
+            )
+        )
+
+        val counts = service.stageCountsByHunt(userId).getValue(huntA)
+
+        assertEquals(StageCountsResponse(inProgress = 2), counts)
+    }
+
+    @Test
+    fun `counts group by hunt in one stage query and skip apps without a hunt`() {
+        val a1 = appInHunt(1, huntA)
+        val a2 = appInHunt(2, huntB)
+        val a3 = appInHunt(3, null)
+        val a4 = appInHunt(4, huntB)
+        val t = Instant.parse("2026-01-01T00:00:00Z")
+        `when`(repo.findAllByUserId(userId)).thenReturn(listOf(a1, a2, a3, a4))
+        `when`(stageRepo.findAllByAppIdIn(listOf(a1.appId, a2.appId, a4.appId))).thenReturn(
+            listOf(
+                stage(a1.appId, "Applied", LocalDate.parse("2026-01-01"), t),
+                stage(a2.appId, "Applied", LocalDate.parse("2026-01-01"), t),
+                stage(a2.appId, "Ghosted", LocalDate.parse("2026-02-01"), t),
+                stage(a4.appId, "Offer", LocalDate.parse("2026-01-01"), t),
+                stage(a4.appId, "Accepted", LocalDate.parse("2026-01-02"), t),
+            )
+        )
+
+        val result = service.stageCountsByHunt(userId)
+
+        verify(stageRepo, times(1)).findAllByAppIdIn(anyCollection())
+        assertEquals(setOf(huntA, huntB), result.keys)
+        assertEquals(StageCountsResponse(applied = 1), result[huntA])
+        assertEquals(StageCountsResponse(applied = 1, offer = 1, ghosted = 1, accepted = 1), result[huntB])
+    }
 }

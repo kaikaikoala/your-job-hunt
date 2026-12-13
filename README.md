@@ -378,12 +378,19 @@ Manage your professional contacts and referrers.
 | **PATCH** | `/network/{referrer_id}` | Update contact | `200` / `404` |
 | **DELETE** | `/network/{referrer_id}` | Delete contact | `204` / `409 (FK)` |
 
+#### Hunts
+Group applications into job hunts. A user may have several `active` hunts.
+
+| Method | Path | Description | Status Codes |
+|:-------|:-----|:------------|:-------------|
+| **GET** | `/hunts` | List hunts with per-stage counts: active (newest `start_date` first), then complete (newest `end_date` first). `applied` / `inProgress` / `offer` count stage rows; `rejected` / `ghosted` / `declined` / `accepted` count applications whose latest stage is that value | `200` |
+
 #### Applications
 Track your job applications and their origin.
 
 | Method | Path | Description | Status Codes |
 |:-------|:-----|:------------|:-------------|
-| **POST** | `/applications` | Create application | `201` / `409 (dup URL)` |
+| **POST** | `/applications` | Create application in the user's active hunt with the newest `start_date` | `201` / `400 (no active hunt)` / `409 (dup URL)` |
 | **GET** | `/applications` | Get all applications | `200` |
 | **GET** | `/applications/dashboard` | Applications joined with latest stage — purpose-built for the hunt dashboard | `200` |
 | **GET** | `/applications/{app_id}` | Get application (typically used in conjunction with GET /applications/{app_id}/stages)| `200` / `404` |
