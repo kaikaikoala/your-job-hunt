@@ -3,9 +3,11 @@ package com.jobhunt
 import org.springframework.http.HttpStatus
 import org.springframework.security.core.context.SecurityContextHolder
 import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
+import org.springframework.web.server.ResponseStatusException
 import java.util.UUID
 
 data class HuntResponse(
@@ -42,6 +44,11 @@ data class HuntsResponse(
     val hunts: List<HuntSummaryResponse>,
 )
 
+data class HuntApplicationsResponse(
+    val hunt: HuntResponse,
+    val applications: List<ApplicationWithStagesResponse>,
+)
+
 // Active hunts (newest startDate first), then complete hunts (newest endDate first);
 // createdAt desc breaks ties in both groups.
 internal val huntListOrder: Comparator<Hunt> =
@@ -75,6 +82,21 @@ class HuntController(
                     stageCounts = counts[hunt.huntId] ?: StageCountsResponse(),
                 )
             },
+        )
+    }
+
+    @GetMapping("/{huntId}/applications")
+    @ResponseStatus(HttpStatus.OK)
+    fun getHuntApplications(@PathVariable huntId: String): HuntApplicationsResponse {
+        val userId = UUID.fromString(SecurityContextHolder.getContext().authentication.name)
+        val id = runCatching { UUID.fromString(huntId) }.getOrElse {
+            throw ResponseStatusException(HttpStatus.NOT_FOUND)
+        }
+        val hunt = huntRepo.findByHuntIdAndUserId(id, userId)
+            ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
+        return HuntApplicationsResponse(
+            hunt = hunt.toResponse(),
+            applications = queryService.applicationsWithStages(userId, hunt.huntId),
         )
     }
 }

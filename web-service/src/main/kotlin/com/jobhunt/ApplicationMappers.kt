@@ -22,5 +22,15 @@ internal fun JobApplication.toResponse(latestStage: LatestStageResponse? = null)
     jobPostingUrl = jobPostingUrl,
     salaryRange = salaryRange,
     referrerId = referrerId?.toString(),
+    huntId = huntId?.toString(),
     latestStage = latestStage,
+)
+
+internal fun Hunt.toResponse() = HuntResponse(
+    huntId = huntId.toString(),
+    name = name,
+    description = description,
+    status = status,
+    startDate = startDate.toString(),
+    endDate = endDate?.toString(),
 )

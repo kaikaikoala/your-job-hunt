@@ -35,6 +35,7 @@ data class CreateApplicationRequest(
     val initialStage: String? = null,
     val stageDate: String? = null,
     val referrerId: String? = null,
+    val huntId: String? = null,
 )
 
 data class LatestStageResponse(
@@ -50,6 +51,7 @@ data class ApplicationResponse(
     val jobPostingUrl: String?,
     val salaryRange: String?,
     val referrerId: String?,
+    val huntId: String? = null,
     val latestStage: LatestStageResponse? = null,
 )
 
@@ -60,6 +62,7 @@ data class ApplicationWithStagesResponse(
     val jobPostingUrl: String?,
     val salaryRange: String?,
     val referrerId: String?,
+    val huntId: String?,
     val latestStage: LatestStageResponse?,
     val stages: List<StageResponse>,
 )
@@ -83,8 +86,15 @@ class ApplicationController(
     @Transactional
     fun createApplication(@RequestBody request: CreateApplicationRequest): ApplicationResponse {
         val userId = UUID.fromString(SecurityContextHolder.getContext().authentication.name)
-        val hunt = huntRepo.findFirstByUserIdAndStatusOrderByStartDateDescCreatedAtDesc(userId, Hunt.ACTIVE)
-            ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "No active hunt")
+        // An explicit huntId may point at a complete hunt; only the fallback requires an active one.
+        val hunt = if (request.huntId != null) {
+            runCatching { UUID.fromString(request.huntId) }.getOrNull()
+                ?.let { huntRepo.findByHuntIdAndUserId(it, userId) }
+                ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown hunt")
+        } else {
+            huntRepo.findFirstByUserIdAndStatusOrderByStartDateDescCreatedAtDesc(userId, Hunt.ACTIVE)
+                ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "No active hunt")
+        }
         val entity = JobApplication(
             userId = userId,
             company = request.company,

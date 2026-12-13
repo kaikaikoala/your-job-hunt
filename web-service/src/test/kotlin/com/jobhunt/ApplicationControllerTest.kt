@@ -163,6 +163,67 @@ class ApplicationControllerTest {
         verify(repo, never()).save(any(JobApplication::class.java))
     }
 
+    @Test
+    fun `POST applications with valid huntId uses that hunt and skips the active-hunt fallback`() {
+        val chosenHuntId = UUID.fromString("00000000-0000-0000-0000-000000000066")
+        val completeHunt = Hunt(
+            huntId = chosenHuntId,
+            userId = testUserId,
+            name = "Old hunt",
+            startDate = LocalDate.parse("2025-01-01"),
+            endDate = LocalDate.parse("2025-06-01"),
+            status = Hunt.COMPLETE,
+        )
+        `when`(huntRepo.findByHuntIdAndUserId(chosenHuntId, testUserId)).thenReturn(completeHunt)
+        `when`(repo.save(any(JobApplication::class.java))).thenAnswer { it.arguments[0] }
+
+        mvc.post("/applications") {
+            header("Authorization", "Bearer $validToken")
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"company":"Stripe","role":"Engineer","huntId":"$chosenHuntId"}"""
+        }.andExpect {
+            status { isCreated() }
+            jsonPath("$.huntId") { value(chosenHuntId.toString()) }
+        }
+
+        val captor = ArgumentCaptor.forClass(JobApplication::class.java)
+        verify(repo).save(captor.capture())
+        assertEquals(chosenHuntId, captor.value.huntId)
+        verify(huntRepo, never()).findFirstByUserIdAndStatusOrderByStartDateDescCreatedAtDesc(testUserId, Hunt.ACTIVE)
+    }
+
+    @Test
+    fun `POST applications with unknown huntId returns 400`() {
+        val otherHuntId = UUID.fromString("00000000-0000-0000-0000-000000000055")
+        `when`(huntRepo.findByHuntIdAndUserId(otherHuntId, testUserId)).thenReturn(null)
+        stubActiveHunt()
+
+        mvc.post("/applications") {
+            header("Authorization", "Bearer $validToken")
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"company":"Stripe","role":"Engineer","huntId":"$otherHuntId"}"""
+        }.andExpect {
+            status { isBadRequest() }
+        }
+
+        verify(repo, never()).save(any(JobApplication::class.java))
+    }
+
+    @Test
+    fun `POST applications with unparseable huntId returns 400`() {
+        stubActiveHunt()
+
+        mvc.post("/applications") {
+            header("Authorization", "Bearer $validToken")
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"company":"Stripe","role":"Engineer","huntId":"not-a-uuid"}"""
+        }.andExpect {
+            status { isBadRequest() }
+        }
+
+        verify(repo, never()).save(any(JobApplication::class.java))
+    }
+
     // ── PATCH /applications/{id} ─────────────────────────────────────────────
 
     @Test
@@ -260,6 +321,7 @@ class ApplicationControllerTest {
                     jobPostingUrl = "https://stripe.com/jobs/1",
                     salaryRange = "200k-250k",
                     referrerId = referrerId,
+                    huntId = null,
                     latestStage = LatestStageResponse(stage = "Applied", stageDate = "2026-01-01", result = null),
                     stages = listOf(
                         StageResponse(
