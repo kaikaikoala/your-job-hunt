@@ -148,7 +148,7 @@ Migrations live in `database/migrations/` (Gradle copies them into the JAR). The
 
 #### 1.2 [DB migration] Create `hunts` table
 **Summary:** New table with check constraints and `UNIQUE (hunt_id, user_id)`.
-**Verify:** `docker compose up -d db`, boot the web service, `\d hunts` shows the constraints.
+**Verify:** Boot the web service, and `\d hunts` shows the constraints.
 **Food for LLM:**
 * Create `database/migrations/V12__create_hunts.sql`:
   ```sql
@@ -173,7 +173,6 @@ Migrations live in `database/migrations/` (Gradle copies them into the JAR). The
   ```
 * Match the style of the existing migrations (uppercase SQL keywords, aligned columns).
 * Verify locally:
-  * `docker compose up -d db`
   * `cd web-service && ./gradlew bootRun` (Flyway runs on boot). Stop it once it's up.
   * `docker compose exec db psql -U jobhunt jobhunt -c '\d hunts'`
 * Done when: the migration applies cleanly on a fresh local DB. Paste the `\d hunts` output into the PR description.
@@ -524,11 +523,10 @@ Use these names exactly, so that PRs written by different agents fit together.
 The run uses one **orchestrator** (the main session) and one fresh **subagent per PR**. The orchestrator keeps its own context small and never writes feature code itself.
 
 **Before starting (orchestrator):**
-1. Run `gh extension install github/gh-stack` if `gh stack` is missing. Read `gh stack --help` and use its commands for creating and pushing stacked branches. Don't improvise the stacking with raw git if `gh stack` can do it.
+1. Read `gh stack --help` and use its commands for creating and pushing stacked branches. Don't improvise the stacking with raw git if `gh stack` can do it.
 2. Make sure the working tree is clean on an up-to-date `main`. If it isn't, stop and report.
-3. Run `docker compose up -d db` and wait until it accepts connections.
-4. **Baseline:** run all checks on `main`. Record the results in the status file under `## Baseline`.
-5. Create the status file `.overnight/status.md`, and add `.overnight/` to `.git/info/exclude` (a local ignore, so the repo doesn't change).
+3. **Baseline:** run all checks on `main`. Record the results in the status file under `## Baseline`.
+4. Create the status file `.overnight/status.md`, and add `.overnight/` to `.git/info/exclude` (a local ignore, so the repo doesn't change).
 
 **For each PR, in order (orchestrator):**
 1. Start a subagent with: this global section, the PR's heading, Summary, Verify and Food for LLM verbatim, the branch it must build on, and the latest set handoff notes. Don't paste the rest of the doc. The subagent can read the Entities, User experience and API sections itself if it needs them.
