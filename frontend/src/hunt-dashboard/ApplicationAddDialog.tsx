@@ -12,6 +12,7 @@ import {
 } from '@mui/material';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { createApplication, type CreateApplicationInput } from '../api/applications';
+import { invalidateApplicationData } from '../api/queryKeys';
 import NetworkContactAutocomplete, { type NetworkAutocompleteHandle } from './NetworkContactAutocomplete';
 import axios from 'axios';
 
@@ -35,7 +36,7 @@ export default function ApplicationAddDialog({ open, onClose }: Props) {
   const mutation = useMutation({
     mutationFn: (input: CreateApplicationInput) => createApplication(input),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['applications'] });
+      invalidateApplicationData(qc);
       handleClose();
     },
     onError: (err) => {

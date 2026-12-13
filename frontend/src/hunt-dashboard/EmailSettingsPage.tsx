@@ -14,7 +14,7 @@ import {
   fetchEmailSync,
   startEmailSync,
 } from "../api/emailSettings";
-import { applicationKeys } from "../api/queryKeys";
+import { invalidateApplicationData } from "../api/queryKeys";
 import Footer from "../shared/Footer";
 import NavBar from "../shared/NavBar";
 import { onSurface, onSurfaceVariant, surface } from "../colors";
@@ -68,7 +68,7 @@ export default function EmailSettingsPage() {
   useEffect(() => {
     if (syncStatus && syncStatus.status !== "running") {
       setActiveSyncId(null);
-      queryClient.invalidateQueries({ queryKey: applicationKeys.all });
+      invalidateApplicationData(queryClient);
     }
   }, [syncStatus, queryClient]);
 

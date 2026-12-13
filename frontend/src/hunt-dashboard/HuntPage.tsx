@@ -4,7 +4,7 @@ import ApplicationAddDialog from "./ApplicationAddDialog";
 import NavBar from "../shared/NavBar";
 import Footer from "../shared/Footer";
 import HuntActionItemsPanel from "./HuntActionItemsPanel";
-import ApplicationPipelineCard from "./ApplicationPipelineCard";
+import HuntCarousel from "./HuntCarousel";
 import EmailSettingsEnableCTABanner from "./EmailSettingsEnableCTABanner";
 import NetworkContactPreview from "./NetworkContactPreview";
 import EmailSyncButton from "./EmailSyncButton";
@@ -74,7 +74,7 @@ export default function DashboardPage() {
             alignItems: "stretch",
           }}
         >
-          <ApplicationPipelineCard />
+          <HuntCarousel />
           <HuntActionItemsPanel />
         </Box>
 

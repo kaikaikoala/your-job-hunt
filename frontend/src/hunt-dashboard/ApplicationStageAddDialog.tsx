@@ -28,6 +28,7 @@ const STAGE_OPTIONS = [
 ];
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { createStage, type CreateStageInput } from '../api/stages';
+import { invalidateApplicationData } from '../api/queryKeys';
 
 interface Props {
   open: boolean;
@@ -48,7 +49,7 @@ export default function AddStageDialog({ open, appId, onClose }: Props) {
     mutationFn: (input: CreateStageInput) => createStage(appId, input),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['stages', appId] });
-      qc.invalidateQueries({ queryKey: ['applications'] });
+      invalidateApplicationData(qc);
       handleClose();
     },
   });
