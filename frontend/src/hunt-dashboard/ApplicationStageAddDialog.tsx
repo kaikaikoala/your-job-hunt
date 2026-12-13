@@ -24,6 +24,9 @@ const STAGE_OPTIONS = [
   'Onsite Technical',
   'Offer',
   'Rejected',
+  'Accepted',
+  'Declined',
+  'Ghosted',
   OTHER,
 ];
 import { useMutation, useQueryClient } from '@tanstack/react-query';

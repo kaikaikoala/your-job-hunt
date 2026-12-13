@@ -36,6 +36,9 @@ const STAGE_OPTIONS = [
   "Onsite Technical",
   "Offer",
   "Rejected",
+  "Accepted",
+  "Declined",
+  "Ghosted",
 ];
 
 export function computeSankeyLinks(

@@ -2,8 +2,8 @@ import { describe, it, expect } from 'vitest';
 import { isTerminalStage } from './stages';
 
 describe('isTerminalStage', () => {
-  it('returns true for Rejected', () => {
-    expect(isTerminalStage('Rejected')).toBe(true);
+  it.each(['Rejected', 'Ghosted', 'Declined', 'Accepted'])('returns true for %s', (stage) => {
+    expect(isTerminalStage(stage)).toBe(true);
   });
 
   it('returns false for Offer', () => {
