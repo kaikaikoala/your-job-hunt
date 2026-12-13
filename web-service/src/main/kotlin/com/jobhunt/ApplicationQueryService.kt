@@ -20,9 +20,9 @@ class ApplicationQueryService(
     private val stageRepo: ApplicationStageRepository,
 ) {
 
-    /** All of the user's applications, or only those in [huntId] when it is set. */
-    fun applicationsWithStages(userId: UUID, huntId: UUID? = null): List<ApplicationWithStagesResponse> {
-        val apps = if (huntId == null) repo.findAllByUserId(userId) else repo.findAllByUserIdAndHuntId(userId, huntId)
+    /** The user's applications in [huntId], each with its latest stage and all stages. */
+    fun applicationsWithStages(userId: UUID, huntId: UUID): List<ApplicationWithStagesResponse> {
+        val apps = repo.findAllByUserIdAndHuntId(userId, huntId)
         if (apps.isEmpty()) return emptyList()
 
         val stagesByAppId = stageRepo.findAllByAppIdIn(apps.map { it.appId }).groupBy { it.appId }
