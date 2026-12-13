@@ -136,6 +136,22 @@ describe('HuntPage', () => {
     expect(screen.getByLabelText(/company/i)).toBeInTheDocument();
   });
 
+  it('"New hunt" chip opens the hunt dialog', async () => {
+    vi.mocked(huntsApi.fetchHunts).mockResolvedValue([makeHunt()]);
+    renderWithProviders(<HuntPage />);
+    await userEvent.click(await screen.findByText('New hunt'));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Create' })).toBeInTheDocument();
+  });
+
+  it('"Start a hunt" button in the empty state opens the hunt dialog', async () => {
+    vi.mocked(huntsApi.fetchHunts).mockResolvedValue([]);
+    renderWithProviders(<HuntPage />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Start a hunt' }));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Create' })).toBeInTheDocument();
+  });
+
   it('shows "Sync Emails" button when email settings exist', async () => {
     vi.mocked(applicationsApi.fetchApplications).mockResolvedValue([]);
     vi.mocked(emailSettingsApi.fetchEmailSettings).mockResolvedValue({ email: 'me@gmail.com' });
