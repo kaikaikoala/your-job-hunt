@@ -15,6 +15,8 @@ import { invalidateApplicationData } from '../api/queryKeys';
 import { createStage } from '../api/stages';
 import ApplicationStageAddDialog from './ApplicationStageAddDialog';
 import ActionItemAddDialog from './ActionItemAddDialog';
+import HuntEndDialog from './HuntEndDialog';
+import { useApplications } from './useApplications';
 import { primary, onSurfaceVariant, outlineVariant, borderSubtle, surfaceContainerHigh, stageColor } from '../colors';
 
 const ApplicationAiAssistant = React.lazy(() => import('./ApplicationAiAssistant'));
@@ -28,6 +30,9 @@ export default function ApplicationCard({ app }: { app: ApplicationWithStages })
   const [addActionItemOpen, setAddActionItemOpen] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
   const [chatAnchorEl, setChatAnchorEl] = useState<HTMLElement | null>(null);
+  const [acceptedAdded, setAcceptedAdded] = useState(false);
+  // Only load the hunt once an Accepted stage was added, so cards don't fetch it otherwise.
+  const { data: huntData } = useApplications(acceptedAdded && app.huntId ? app.huntId : '');
 
   const latestStage = app.latestStage?.stage;
   const dotColor = stageColor(latestStage);
@@ -133,7 +138,23 @@ export default function ApplicationCard({ app }: { app: ApplicationWithStages })
         </Box>
       </Paper>
 
-      <ApplicationStageAddDialog open={addStageOpen} appId={app.appId} onClose={() => setAddStageOpen(false)} />
+      <ApplicationStageAddDialog
+        open={addStageOpen}
+        appId={app.appId}
+        onClose={() => setAddStageOpen(false)}
+        onStageAdded={(stage) => {
+          if (stage === 'Accepted' && app.huntId) setAcceptedAdded(true);
+        }}
+      />
+      {huntData && (
+        <HuntEndDialog
+          open={acceptedAdded && huntData.hunt.status === 'active'}
+          onClose={() => setAcceptedAdded(false)}
+          hunt={huntData.hunt}
+          applications={huntData.applications}
+          variant="congrats"
+        />
+      )}
       <ActionItemAddDialog open={addActionItemOpen} appId={app.appId} onClose={() => setAddActionItemOpen(false)} />
       <Suspense fallback={null}>
         <ApplicationAiAssistant

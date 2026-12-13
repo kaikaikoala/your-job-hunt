@@ -38,6 +38,8 @@ import { fetchContact } from "../api/network";
 import ApplicationStageAddDialog from "./ApplicationStageAddDialog";
 import ActionItemAddDialog from "./ActionItemAddDialog";
 import ApplicationEditDialog from "./ApplicationEditDialog";
+import HuntEndDialog from "./HuntEndDialog";
+import { useApplications } from "./useApplications";
 import NavBar from "../shared/NavBar";
 import Footer from "../shared/Footer";
 import {
@@ -92,6 +94,12 @@ export default function ApplicationDetailPage() {
     queryFn: () => fetchContact(app!.referrerId!),
     enabled: !!app?.referrerId,
   });
+
+  const [acceptedAdded, setAcceptedAdded] = useState(false);
+  // Only load the hunt once an Accepted stage was added.
+  const { data: huntData } = useApplications(
+    acceptedAdded && app?.huntId ? app.huntId : "",
+  );
 
   const pipelinePath = app?.huntId
     ? `/application-pipeline/${app.huntId}`
@@ -407,7 +415,19 @@ export default function ApplicationDetailPage() {
         open={addStageOpen}
         appId={id!}
         onClose={() => setAddStageOpen(false)}
+        onStageAdded={(stage) => {
+          if (stage === "Accepted" && app.huntId) setAcceptedAdded(true);
+        }}
       />
+      {huntData && (
+        <HuntEndDialog
+          open={acceptedAdded && huntData.hunt.status === "active"}
+          onClose={() => setAcceptedAdded(false)}
+          hunt={huntData.hunt}
+          applications={huntData.applications}
+          variant="congrats"
+        />
+      )}
       <ActionItemAddDialog
         open={addActionItemOpen}
         appId={id!}
