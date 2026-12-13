@@ -17,10 +17,12 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest
 import org.springframework.boot.test.mock.mockito.MockBean
 import org.springframework.context.annotation.Import
+import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.post
+import org.springframework.web.server.ResponseStatusException
 import java.time.Instant
 import java.time.LocalDate
 import java.util.UUID
@@ -43,6 +45,9 @@ class HuntControllerTest {
 
     @MockBean
     lateinit var applicationQueryService: ApplicationQueryService
+
+    @MockBean
+    lateinit var huntService: HuntService
 
     private val testFirebaseUid = "test-uid"
     private val testUserId = UUID.fromString("00000000-0000-0000-0000-000000000099")
@@ -394,5 +399,112 @@ class HuntControllerTest {
             """{"name":"Hunt","startDate":"2026-02-30"}""",
             "startDate must be an ISO date (YYYY-MM-DD)",
         )
+    }
+
+    // ── POST /hunts/{huntId}/complete ────────────────────────────────────────
+
+    private val completeHuntId = UUID.fromString("00000000-0000-0000-0000-000000000001")
+    private val acceptedAppId = UUID.fromString("00000000-0000-0000-0000-000000000011")
+
+    @Test
+    fun `POST complete without auth returns 401`() {
+        mvc.post("/hunts/$completeHuntId/complete").andExpect {
+            status { isUnauthorized() }
+        }
+        verifyNoInteractions(huntService)
+    }
+
+    @Test
+    fun `POST complete without body completes the hunt and returns 200`() {
+        `when`(huntService.completeHunt(testUserId, completeHuntId, null)).thenReturn(
+            HuntResponse(
+                huntId = completeHuntId.toString(),
+                name = "Hunt 1",
+                description = null,
+                status = Hunt.COMPLETE,
+                startDate = "2026-01-01",
+                endDate = "2026-12-13",
+            )
+        )
+
+        mvc.post("/hunts/$completeHuntId/complete") {
+            header("Authorization", "Bearer $validToken")
+        }.andExpect {
+            status { isOk() }
+            jsonPath("$.huntId") { value(completeHuntId.toString()) }
+            jsonPath("$.status") { value("complete") }
+            jsonPath("$.endDate") { value("2026-12-13") }
+        }
+    }
+
+    @Test
+    fun `POST complete passes acceptedAppId to the service`() {
+        `when`(huntService.completeHunt(testUserId, completeHuntId, acceptedAppId)).thenReturn(
+            HuntResponse(
+                huntId = completeHuntId.toString(),
+                name = "Hunt 1",
+                description = null,
+                status = Hunt.COMPLETE,
+                startDate = "2026-01-01",
+                endDate = "2026-12-13",
+            )
+        )
+
+        mvc.post("/hunts/$completeHuntId/complete") {
+            header("Authorization", "Bearer $validToken")
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"acceptedAppId":"$acceptedAppId"}"""
+        }.andExpect {
+            status { isOk() }
+        }
+        verify(huntService).completeHunt(testUserId, completeHuntId, acceptedAppId)
+    }
+
+    @Test
+    fun `POST complete with unparseable hunt id returns 404`() {
+        mvc.post("/hunts/not-a-uuid/complete") {
+            header("Authorization", "Bearer $validToken")
+        }.andExpect {
+            status { isNotFound() }
+        }
+        verifyNoInteractions(huntService)
+    }
+
+    @Test
+    fun `POST complete for another user's hunt returns 404`() {
+        `when`(huntService.completeHunt(testUserId, completeHuntId, null))
+            .thenThrow(ResponseStatusException(HttpStatus.NOT_FOUND))
+
+        mvc.post("/hunts/$completeHuntId/complete") {
+            header("Authorization", "Bearer $validToken")
+        }.andExpect {
+            status { isNotFound() }
+        }
+    }
+
+    @Test
+    fun `POST complete for an already complete hunt returns 409`() {
+        `when`(huntService.completeHunt(testUserId, completeHuntId, null))
+            .thenThrow(ResponseStatusException(HttpStatus.CONFLICT, "hunt is already complete"))
+
+        mvc.post("/hunts/$completeHuntId/complete") {
+            header("Authorization", "Bearer $validToken")
+        }.andExpect {
+            status { isConflict() }
+            status { reason("hunt is already complete") }
+        }
+    }
+
+    @Test
+    fun `POST complete with unparseable acceptedAppId returns 400`() {
+        mvc.post("/hunts/$completeHuntId/complete") {
+            header("Authorization", "Bearer $validToken")
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"acceptedAppId":"nope"}"""
+        }.andExpect {
+            status { isBadRequest() }
+            status { reason("acceptedAppId must be a UUID") }
+        }
+        verifyNoInteractions(huntService)
     }
 }

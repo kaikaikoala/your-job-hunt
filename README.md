@@ -387,6 +387,7 @@ Group applications into job hunts. A user may have several `active` hunts.
 | **GET** | `/hunts` | List hunts with per-stage counts: active (newest `start_date` first), then complete (newest `end_date` first). `applied` / `inProgress` / `offer` count stage rows; `rejected` / `ghosted` / `declined` / `accepted` count applications whose latest stage is that value | `200` |
 | **POST** | `/hunts` | Create an `active` hunt from `{ name, description?, startDate }`: `name` is trimmed (1–255 chars), a blank `description` is stored as null, `startDate` is `YYYY-MM-DD` | `201` / `400 (invalid name or startDate)` |
 | **GET** | `/hunts/{hunt_id}/applications` | `{ hunt, applications }`: the hunt plus its applications with latest stage and all stages (the dashboard body, scoped to one hunt) | `200` / `404 (not the user's hunt)` |
+| **POST** | `/hunts/{hunt_id}/complete` | Complete the hunt in one transaction from an optional `{ acceptedAppId? }` body: the accepted app (must be in this hunt with latest stage `Offer`) gets an `Accepted` stage; every other app whose latest stage isn't terminal gets a new stage dated today (`Offer` → `Declined`, otherwise `Ghosted`; existing stages are never changed); then `status = complete`, `end_date = max(today, start_date)`. Returns the hunt | `200` / `400 (invalid acceptedAppId)` / `404 (not the user's hunt)` / `409 (already complete)` |
 
 #### Applications
 Track your job applications and their origin.

@@ -19,6 +19,10 @@ data class CreateHuntRequest(
     val startDate: String,
 )
 
+data class CompleteHuntRequest(
+    val acceptedAppId: String? = null,
+)
+
 data class HuntResponse(
     val huntId: String,
     val name: String,
@@ -70,6 +74,7 @@ internal val huntListOrder: Comparator<Hunt> =
 class HuntController(
     private val huntRepo: HuntRepository,
     private val queryService: ApplicationQueryService,
+    private val huntService: HuntService,
 ) {
 
     @GetMapping
@@ -135,5 +140,23 @@ class HuntController(
             hunt = hunt.toResponse(),
             applications = queryService.applicationsWithStages(userId, hunt.huntId),
         )
+    }
+
+    @PostMapping("/{huntId}/complete")
+    @ResponseStatus(HttpStatus.OK)
+    fun completeHunt(
+        @PathVariable huntId: String,
+        @RequestBody(required = false) request: CompleteHuntRequest?,
+    ): HuntResponse {
+        val userId = UUID.fromString(SecurityContextHolder.getContext().authentication.name)
+        val id = runCatching { UUID.fromString(huntId) }.getOrElse {
+            throw ResponseStatusException(HttpStatus.NOT_FOUND)
+        }
+        val acceptedAppId = request?.acceptedAppId?.let { raw ->
+            runCatching { UUID.fromString(raw) }.getOrElse {
+                throw ResponseStatusException(HttpStatus.BAD_REQUEST, "acceptedAppId must be a UUID")
+            }
+        }
+        return huntService.completeHunt(userId, id, acceptedAppId)
     }
 }
