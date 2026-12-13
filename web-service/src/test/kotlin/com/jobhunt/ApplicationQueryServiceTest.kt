@@ -1,0 +1,129 @@
+package com.jobhunt
+
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import org.mockito.ArgumentMatchers.anyCollection
+import org.mockito.Mockito.mock
+import org.mockito.Mockito.times
+import org.mockito.Mockito.verify
+import org.mockito.Mockito.verifyNoInteractions
+import org.mockito.Mockito.`when`
+import java.time.Instant
+import java.time.LocalDate
+import java.util.UUID
+
+class ApplicationQueryServiceTest {
+
+    private val repo = mock(ApplicationRepository::class.java)
+    private val stageRepo = mock(ApplicationStageRepository::class.java)
+    private val service = ApplicationQueryService(repo, stageRepo)
+
+    private val userId = UUID.fromString("00000000-0000-0000-0000-000000000099")
+
+    private fun app(n: Int) = JobApplication(
+        appId = UUID.fromString("00000000-0000-0000-0000-00000000000$n"),
+        userId = userId,
+        company = "Company $n",
+        role = "Role $n",
+    )
+
+    private fun stage(appId: UUID, name: String, date: LocalDate?, createdAt: Instant) = ApplicationStage(
+        appId = appId,
+        stage = name,
+        stageDate = date,
+        createdAt = createdAt,
+    )
+
+    @Test
+    fun `empty user returns empty list without querying stages`() {
+        `when`(repo.findAllByUserId(userId)).thenReturn(emptyList())
+
+        val result = service.applicationsWithStages(userId)
+
+        assertTrue(result.isEmpty())
+        verifyNoInteractions(stageRepo)
+    }
+
+    @Test
+    fun `latest stage prefers newest stageDate and puts null stageDate last`() {
+        val a = app(1)
+        val t = Instant.parse("2026-01-01T00:00:00Z")
+        val stages = listOf(
+            stage(a.appId, "Applied", LocalDate.parse("2026-01-01"), t),
+            stage(a.appId, "Undated", null, t.plusSeconds(3600)),
+            stage(a.appId, "Interview", LocalDate.parse("2026-02-01"), t.plusSeconds(60)),
+        )
+        `when`(repo.findAllByUserId(userId)).thenReturn(listOf(a))
+        `when`(stageRepo.findAllByAppIdIn(listOf(a.appId))).thenReturn(stages)
+
+        val result = service.applicationsWithStages(userId)
+
+        assertEquals(1, result.size)
+        assertEquals("Interview", result[0].latestStage?.stage)
+        assertEquals("2026-02-01", result[0].latestStage?.stageDate)
+        assertEquals(3, result[0].stages.size)
+    }
+
+    @Test
+    fun `latest stage is undated one when all stages are undated`() {
+        val a = app(1)
+        val t = Instant.parse("2026-01-01T00:00:00Z")
+        `when`(repo.findAllByUserId(userId)).thenReturn(listOf(a))
+        `when`(stageRepo.findAllByAppIdIn(listOf(a.appId))).thenReturn(
+            listOf(stage(a.appId, "Older", null, t), stage(a.appId, "Newer", null, t.plusSeconds(1)))
+        )
+
+        val result = service.applicationsWithStages(userId)
+
+        assertEquals("Newer", result[0].latestStage?.stage)
+        assertNull(result[0].latestStage?.stageDate)
+    }
+
+    @Test
+    fun `same stageDate tie-breaks on newest createdAt`() {
+        val a = app(1)
+        val date = LocalDate.parse("2026-03-01")
+        val t = Instant.parse("2026-03-01T00:00:00Z")
+        `when`(repo.findAllByUserId(userId)).thenReturn(listOf(a))
+        `when`(stageRepo.findAllByAppIdIn(listOf(a.appId))).thenReturn(
+            listOf(
+                stage(a.appId, "First", date, t),
+                stage(a.appId, "Second", date, t.plusSeconds(10)),
+                stage(a.appId, "Middle", date, t.plusSeconds(5)),
+            )
+        )
+
+        val result = service.applicationsWithStages(userId)
+
+        assertEquals("Second", result[0].latestStage?.stage)
+    }
+
+    @Test
+    fun `several apps load stages in exactly one query and group by app`() {
+        val a1 = app(1)
+        val a2 = app(2)
+        val a3 = app(3)
+        val t = Instant.parse("2026-01-01T00:00:00Z")
+        `when`(repo.findAllByUserId(userId)).thenReturn(listOf(a1, a2, a3))
+        `when`(stageRepo.findAllByAppIdIn(listOf(a1.appId, a2.appId, a3.appId))).thenReturn(
+            listOf(
+                stage(a1.appId, "Applied", LocalDate.parse("2026-01-01"), t),
+                stage(a2.appId, "Applied", LocalDate.parse("2026-01-02"), t),
+                stage(a1.appId, "Offer", LocalDate.parse("2026-01-05"), t),
+            )
+        )
+
+        val result = service.applicationsWithStages(userId)
+
+        verify(stageRepo, times(1)).findAllByAppIdIn(anyCollection())
+        assertEquals(listOf(a1.appId.toString(), a2.appId.toString(), a3.appId.toString()), result.map { it.appId })
+        assertEquals("Offer", result[0].latestStage?.stage)
+        assertEquals(2, result[0].stages.size)
+        assertEquals("Applied", result[1].latestStage?.stage)
+        assertEquals(1, result[1].stages.size)
+        assertNull(result[2].latestStage)
+        assertTrue(result[2].stages.isEmpty())
+    }
+}

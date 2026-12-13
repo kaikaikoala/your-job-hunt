@@ -74,6 +74,7 @@ class ApplicationController(
     private val repo: ApplicationRepository,
     private val stageRepo: ApplicationStageRepository,
     private val actionItemRepo: ActionItemRepository,
+    private val queryService: ApplicationQueryService,
 ) {
 
     @PostMapping
@@ -115,26 +116,9 @@ class ApplicationController(
 
     @GetMapping("/dashboard")
     @ResponseStatus(HttpStatus.OK)
-    fun getDashboard(): DashboardResponse {
-        val userId = UUID.fromString(SecurityContextHolder.getContext().authentication.name)
-        val apps = repo.findAllByUserId(userId).map { app ->
-            val allStages = stageRepo.findAllByAppId(app.appId)
-            val latest = allStages
-                .sortedWith(compareByDescending<ApplicationStage> { it.stageDate }.thenByDescending { it.createdAt })
-                .firstOrNull()
-            ApplicationWithStagesResponse(
-                appId = app.appId.toString(),
-                company = app.company,
-                role = app.role,
-                jobPostingUrl = app.jobPostingUrl,
-                salaryRange = app.salaryRange,
-                referrerId = app.referrerId?.toString(),
-                latestStage = latest?.toLatestStageResponse(),
-                stages = allStages.map { it.toDashboardStageResponse() },
-            )
-        }
-        return DashboardResponse(applications = apps)
-    }
+    fun getDashboard(): DashboardResponse = DashboardResponse(
+        applications = queryService.applicationsWithStages(UUID.fromString(SecurityContextHolder.getContext().authentication.name)),
+    )
 
     @GetMapping("/{id}")
     @ResponseStatus(HttpStatus.OK)
@@ -196,29 +180,4 @@ class ApplicationController(
         }
         repo.deleteById(appId)
     }
-
-    private fun ApplicationStage.toLatestStageResponse() = LatestStageResponse(
-        stage = stage,
-        stageDate = stageDate?.toString(),
-        result = result,
-    )
-
-    private fun ApplicationStage.toDashboardStageResponse() = StageResponse(
-        appStageId = appStageId.toString(),
-        appId = appId.toString(),
-        stage = stage,
-        stageDate = stageDate?.toString(),
-        result = result,
-        createdAt = createdAt.toString(),
-    )
-
-    private fun JobApplication.toResponse(latestStage: LatestStageResponse? = null) = ApplicationResponse(
-        appId = appId.toString(),
-        company = company,
-        role = role,
-        jobPostingUrl = jobPostingUrl,
-        salaryRange = salaryRange,
-        referrerId = referrerId?.toString(),
-        latestStage = latestStage,
-    )
 }
