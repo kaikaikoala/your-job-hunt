@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { Box, Button, Typography } from "@mui/material";
-import { useQuery } from "@tanstack/react-query";
-import { fetchDashboard } from "../api/applications";
+import { useApplications } from "./useApplications";
 import ApplicationAddDialog from "./ApplicationAddDialog";
 import NavBar from "../shared/NavBar";
 import Footer from "../shared/Footer";
@@ -16,10 +15,7 @@ export default function ApplicationPipelinePage() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [selectedNode, setSelectedNode] = useState<string | null>(null);
 
-  const { data, isLoading } = useQuery({
-    queryKey: ["dashboard"],
-    queryFn: fetchDashboard,
-  });
+  const { data, isLoading } = useApplications();
 
   const applications = data?.applications;
   const sankeyLinks = computeSankeyLinks(applications ?? []);

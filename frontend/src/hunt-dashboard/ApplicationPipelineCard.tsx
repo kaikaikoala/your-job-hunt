@@ -1,7 +1,6 @@
 import { useNavigate } from "react-router-dom";
 import { Box, Chip, Paper, Typography } from "@mui/material";
-import { useQuery } from "@tanstack/react-query";
-import { fetchDashboard } from "../api/applications";
+import { useApplications } from "./useApplications";
 import {
   onSurface,
   onSurfaceVariant,
@@ -25,10 +24,7 @@ function pipelineBoxHeight(count: number, max: number): number {
 export default function ApplicationPipelineCard() {
   const navigate = useNavigate();
 
-  const { data } = useQuery({
-    queryKey: ["dashboard"],
-    queryFn: fetchDashboard,
-  });
+  const { data } = useApplications();
 
   const allStages = (data?.applications ?? []).flatMap((a) => a.stages);
   const appliedCount = allStages.filter((s) => s.stage === "Applied").length;

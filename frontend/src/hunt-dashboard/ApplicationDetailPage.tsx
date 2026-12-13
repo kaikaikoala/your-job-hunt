@@ -20,6 +20,7 @@ import {
 } from "@mui/material";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { fetchApplication, deleteApplication } from "../api/applications";
+import { applicationKeys } from "../api/queryKeys";
 import {
   fetchStages,
   updateStage,
@@ -95,7 +96,7 @@ export default function ApplicationDetailPage() {
   const deleteMutation = useMutation({
     mutationFn: () => deleteApplication(id!),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["dashboard"] });
+      qc.invalidateQueries({ queryKey: applicationKeys.all });
       navigate("/application-pipeline");
     },
   });
