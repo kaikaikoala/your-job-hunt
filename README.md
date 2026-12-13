@@ -14,6 +14,7 @@ There are 2 feature paths: resume tailoring and job hunt tracking.
 * Allow users to track applications life cycle through natural language
 * Allow users to track action items through natural language
 * Provide users with a sankey graph for their job hunt
+* Group applications into hunts; browse past and current hunts on the Hunt page
 
 ### UI mocks
 | Home | Hunt Dashboard | Resume Builder |
