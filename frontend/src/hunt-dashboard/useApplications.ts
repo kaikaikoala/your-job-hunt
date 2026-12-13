@@ -1,7 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
-import { fetchDashboard } from "../api/applications";
+import { fetchHuntApplications } from "../api/hunts";
 import { applicationKeys } from "../api/queryKeys";
 
-export function useApplications() {
-  return useQuery({ queryKey: applicationKeys.dashboard(), queryFn: fetchDashboard });
+export function useApplications(huntId: string) {
+  return useQuery({
+    queryKey: applicationKeys.hunt(huntId),
+    queryFn: () => fetchHuntApplications(huntId),
+    enabled: !!huntId,
+  });
 }

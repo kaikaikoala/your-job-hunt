@@ -4,6 +4,7 @@ import LandingPage from "./landing-page/LandingPage";
 import SignInPage from "./profile/SignInPage";
 import HuntPage from "./hunt-dashboard/HuntPage";
 import ApplicationPipelinePage from "./hunt-dashboard/ApplicationPipelinePage";
+import PipelineRedirect from "./hunt-dashboard/PipelineRedirect";
 import EmailSettingsPage from "./hunt-dashboard/EmailSettingsPage";
 import ApplicationDetailPage from "./hunt-dashboard/ApplicationDetailPage";
 import ActionItemsPage from "./hunt-dashboard/ActionItemsPage";
@@ -22,6 +23,10 @@ export default function App() {
             <Route path="/hunt" element={<HuntPage />} />
             <Route
               path="/application-pipeline"
+              element={<PipelineRedirect />}
+            />
+            <Route
+              path="/application-pipeline/:huntId"
               element={<ApplicationPipelinePage />}
             />
             <Route path="/email-settings" element={<EmailSettingsPage />} />

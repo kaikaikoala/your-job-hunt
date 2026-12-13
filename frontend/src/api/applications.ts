@@ -13,6 +13,7 @@ export interface Application {
   jobPostingUrl?: string;
   salaryRange?: string;
   referrerId?: string;
+  huntId?: string;
   latestStage?: LatestStage;
 }
 
@@ -24,6 +25,7 @@ export interface CreateApplicationInput {
   initialStage?: string;
   stageDate?: string;
   referrerId?: string;
+  huntId?: string;
 }
 
 export interface Stage {

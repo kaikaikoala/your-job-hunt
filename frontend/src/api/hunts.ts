@@ -1,4 +1,5 @@
 import axiosInstance from './axiosInstance';
+import type { ApplicationWithStages } from './applications';
 
 export type HuntStatus = 'active' | 'complete';
 
@@ -25,3 +26,11 @@ export type HuntSummary = Hunt & { stageCounts: StageCounts };
 
 export const fetchHunts = (): Promise<HuntSummary[]> =>
   axiosInstance.get('/hunts').then((r) => r.data.hunts);
+
+export interface HuntApplications {
+  hunt: Hunt;
+  applications: ApplicationWithStages[];
+}
+
+export const fetchHuntApplications = (huntId: string): Promise<HuntApplications> =>
+  axiosInstance.get(`/hunts/${huntId}/applications`).then((r) => r.data);

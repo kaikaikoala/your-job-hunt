@@ -19,11 +19,12 @@ import axios from 'axios';
 interface Props {
   open: boolean;
   onClose: () => void;
+  huntId?: string;
 }
 
 const todayIso = () => new Date().toISOString().slice(0, 10);
 
-export default function ApplicationAddDialog({ open, onClose }: Props) {
+export default function ApplicationAddDialog({ open, onClose, huntId }: Props) {
   const qc = useQueryClient();
   const [company, setCompany] = useState('');
   const [role, setRole] = useState('');
@@ -31,6 +32,7 @@ export default function ApplicationAddDialog({ open, onClose }: Props) {
   const [salaryRange, setSalaryRange] = useState('');
   const [stageDate, setStageDate] = useState(todayIso);
   const [duplicateError, setDuplicateError] = useState(false);
+  const [noHuntError, setNoHuntError] = useState(false);
   const referrerRef = useRef<NetworkAutocompleteHandle>(null);
 
   const mutation = useMutation({
@@ -42,6 +44,8 @@ export default function ApplicationAddDialog({ open, onClose }: Props) {
     onError: (err) => {
       if (axios.isAxiosError(err) && err.response?.status === 409) {
         setDuplicateError(true);
+      } else if (axios.isAxiosError(err) && err.response?.status === 400) {
+        setNoHuntError(true);
       }
     },
   });
@@ -54,12 +58,14 @@ export default function ApplicationAddDialog({ open, onClose }: Props) {
     setStageDate(todayIso());
     referrerRef.current?.reset();
     setDuplicateError(false);
+    setNoHuntError(false);
     mutation.reset();
     onClose();
   };
 
   const handleSubmit = async (initialStage: 'Applied' | 'Referred') => {
     setDuplicateError(false);
+    setNoHuntError(false);
 
     const finalReferrerId = await referrerRef.current?.resolveReferrerId();
 
@@ -71,6 +77,7 @@ export default function ApplicationAddDialog({ open, onClose }: Props) {
       initialStage,
       stageDate,
       referrerId: finalReferrerId,
+      ...(huntId ? { huntId } : {}),
     });
   };
 
@@ -92,6 +99,9 @@ export default function ApplicationAddDialog({ open, onClose }: Props) {
         <Stack spacing={2} sx={{ mt: 1 }}>
           {duplicateError && (
             <Alert severity="error">An application with this URL already exists.</Alert>
+          )}
+          {noHuntError && (
+            <Alert severity="error">Start a hunt before adding applications.</Alert>
           )}
           <TextField
             label="Company"
